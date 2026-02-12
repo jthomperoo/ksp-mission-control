@@ -1,0 +1,75 @@
+<Project DefaultTargets="Build"
+  xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <Import Project="Directory.Build.props" Condition="Exists('Directory.Build.props')" />
+
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+    <OutputType>Library</OutputType>
+    <AssemblyName>KspMissionControl</AssemblyName>
+    <OutputPath>bin/Release/</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="UnityEngine">
+      <HintPath>$(KspManaged)/UnityEngine.dll</HintPath>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(KspManaged)/Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(KspManaged)/UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(KspManaged)/UnityEngine.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(KspManaged)/UnityEngine.ImageConversionModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="KspMissionControl.cs" />
+    <Compile Include="JsonSerializer.cs" />
+    <Compile Include="VesselData.cs" />
+    <Compile Include="WebServer.cs" />
+    <Compile Include="CameraCapture.cs" />
+    <Compile Include="WebSocketFrame.cs" />
+    <Compile Include="MissionLog.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildBinPath)/Microsoft.CSharp.targets" />
+
+  <!-- Deploy DLL + web files to KSP GameData after build (requires KspDir) -->
+  <PropertyGroup>
+    <GameDataDir>$(KspDir)/GameData/KspMissionControl</GameDataDir>
+    <PluginDir>$(GameDataDir)/Plugins</PluginDir>
+    <WebDeployDir>$(GameDataDir)/web</WebDeployDir>
+  </PropertyGroup>
+
+  <Target Name="Deploy" AfterTargets="Build">
+    <Message Text="KspDir not set — build complete, skipping deploy." Importance="high" Condition=" '$(KspDir)' == '' " />
+    <MakeDir Directories="$(PluginDir)" Condition=" '$(KspDir)' != '' " />
+    <MakeDir Directories="$(WebDeployDir)" Condition=" '$(KspDir)' != '' " />
+    <Copy SourceFiles="$(OutputPath)KspMissionControl.dll" DestinationFolder="$(PluginDir)" Condition=" '$(KspDir)' != '' " />
+    <CreateItem Include="web/**/*" Condition=" '$(KspDir)' != '' ">
+      <Output TaskParameter="Include" ItemName="WebFiles" />
+    </CreateItem>
+    <Copy SourceFiles="@(WebFiles)" DestinationFiles="@(WebFiles->'$(WebDeployDir)/%(RecursiveDir)%(Filename)%(Extension)')" Condition=" '$(KspDir)' != '' " />
+    <Message Text="Deployed to $(KspDir)" Importance="high" Condition=" '$(KspDir)' != '' " />
+  </Target>
+
+  <!-- Deploy only web files (no rebuild): xbuild /t:DeployWeb -->
+  <Target Name="DeployWeb">
+    <Error Text="KspDir is not set. Set it in Directory.Build.props." Condition=" '$(KspDir)' == '' " />
+    <MakeDir Directories="$(WebDeployDir)" />
+    <CreateItem Include="web/**/*">
+      <Output TaskParameter="Include" ItemName="WebFiles" />
+    </CreateItem>
+    <Copy SourceFiles="@(WebFiles)" DestinationFiles="@(WebFiles->'$(WebDeployDir)/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Text="Deployed web files to $(WebDeployDir)" Importance="high" />
+  </Target>
+
+</Project>

@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mission - KSP Mission Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-header">
+        <div>
+            <h1>Mission</h1>
+            <p class="status-line">
+                <span class="status-dot disconnected" id="statusDot"></span>
+                <span id="status">Connecting...</span>
+            </p>
+        </div>
+        <div style="display:flex; align-items:center; gap:1.5em;">
+            <div class="ksp-clock">
+                <span class="clock-label">Universal Time</span>
+                <span id="kspClock">Year 1, Day 1, 00:00:00</span>
+            </div>
+            <a href="index.html" class="nav-back">&lt; Back</a>
+        </div>
+    </div>
+    <div class="page-content">
+        <div class="grid grid-4">
+            <div class="panel">
+                <div class="panel-header"><h3>Mission Elapsed Time</h3></div>
+                <div class="data-value" id="met">T+ 000:00:00</div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Vessel</h3></div>
+                <div class="data-value" id="vesselName">-</div>
+                <div class="data-label">Name</div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Situation</h3></div>
+                <div class="data-value" id="bodyName">-</div>
+                <div class="data-label">Orbiting</div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Stage</h3></div>
+                <div class="data-value" id="currentStage">-</div>
+                <div class="data-label">Current Stage</div>
+                <button class="target-clear" id="stageBtn" style="margin-top:0.6em; width:100%; background:#2a1a00; border-color:#ff8800; color:#ff8800;">STAGE</button>
+            </div>
+        </div>
+
+        <div class="grid grid-2">
+            <!-- Target Selector -->
+            <div class="panel">
+                <div class="panel-header"><h3>Target</h3></div>
+                <div class="target-current">
+                    <div>
+                        <span class="data-label">Current Target</span><br>
+                        <span class="target-name" id="targetName">None</span>
+                    </div>
+                    <button class="target-clear" id="targetClear">Clear</button>
+                </div>
+                <div class="target-tabs">
+                    <button class="target-tab active" data-tab="bodies">Bodies</button>
+                    <button class="target-tab" data-tab="vessels">Vessels</button>
+                </div>
+                <ul class="target-list" id="targetList">
+                    <!-- Populated by JS -->
+                </ul>
+            </div>
+
+            <!-- Camera -->
+            <div id="cameraPanel"></div>
+        </div>
+
+        <div class="grid grid-2">
+            <div class="panel">
+                <div class="panel-header"><h3>Mass</h3></div>
+                <table>
+                    <tr><th>Parameter</th><th>Value</th></tr>
+                    <tr><td>Total Mass</td><td><span id="mass">-</span> <span class="data-unit">t</span></td></tr>
+                    <tr><td>Dry Mass</td><td><span id="dryMass">-</span> <span class="data-unit">t</span></td></tr>
+                </table>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Crew</h3></div>
+                <table>
+                    <tr><th>Name</th><th>Role</th><th>Status</th></tr>
+                    <tr><td id="crew1Name">-</td><td id="crew1Role">-</td><td id="crew1Status">-</td></tr>
+                    <tr><td id="crew2Name">-</td><td id="crew2Role">-</td><td id="crew2Status">-</td></tr>
+                    <tr><td id="crew3Name">-</td><td id="crew3Role">-</td><td id="crew3Status">-</td></tr>
+                </table>
+                <p style="margin-top:0.8em; font-size:0.85em;">
+                    Crew: <span id="crewCount">-</span> / <span id="crewCapacity">-</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Orbital Map -->
+        <div class="panel" style="display:flex; flex-direction:column; align-items:center;">
+            <div class="panel-header" style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+                <h3>Orbital Map</h3>
+                <span id="omSystemLabel" style="font-size:0.75em; color:#1a9a1a;">KERBIN SYSTEM</span>
+            </div>
+            <canvas id="orbitalMap" width="760" height="400" style="width:100%; margin-top:0.5em;"></canvas>
+            <div style="display:flex; gap:2.5em; margin-top:0.6em; font-size:0.8em;">
+                <div><span class="data-label">Ap </span> <span id="omAp">250,000</span><span class="data-unit"> m</span></div>
+                <div><span class="data-label">Pe </span> <span id="omPe">80,000</span><span class="data-unit"> m</span></div>
+                <div><span class="data-label">Inc </span> <span id="omInc">0.0</span><span class="data-unit"> deg</span></div>
+                <div><span class="data-label">Ecc </span> <span id="omEcc">0.350</span></div>
+                <div><span class="data-label">Per </span> <span id="omPer">2,430</span><span class="data-unit"> s</span></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function updateCrew(crewArray) {
+            for (var i = 1; i <= 3; i++) {
+                var crew = crewArray[i - 1];
+                document.getElementById('crew' + i + 'Name').textContent = crew ? crew.name : '-';
+                document.getElementById('crew' + i + 'Role').textContent = crew ? crew.role : '-';
+                document.getElementById('crew' + i + 'Status').textContent = crew ? crew.status : '-';
+            }
+        }
+
+        // --- Stage button ---
+        document.getElementById('stageBtn').addEventListener('click', function() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send('{"command":"activateNextStage"}');
+            }
+        });
+
+        // --- Target selector ---
+        var cachedBodies = [];
+        var cachedVessels = [];
+
+        (function() {
+            var list = document.getElementById('targetList');
+            var nameEl = document.getElementById('targetName');
+            var clearBtn = document.getElementById('targetClear');
+            var tabs = document.querySelectorAll('.target-tab');
+            var currentTab = 'bodies';
+
+            window.renderTargetList = function() {
+                var items = currentTab === 'bodies' ? cachedBodies : cachedVessels;
+                list.innerHTML = '';
+                for (var i = 0; i < items.length; i++) {
+                    var li = document.createElement('li');
+                    li.setAttribute('data-name', items[i].name);
+                    li.innerHTML = '<span>' + items[i].name + '</span>' +
+                        '<span class="target-type">' + items[i].type + '</span>';
+                    if (items[i].name === nameEl.textContent) {
+                        li.classList.add('active');
+                    }
+                    li.addEventListener('click', function() {
+                        var all = list.querySelectorAll('li');
+                        for (var j = 0; j < all.length; j++) all[j].classList.remove('active');
+                        this.classList.add('active');
+                        var targetName = this.getAttribute('data-name');
+                        nameEl.textContent = targetName;
+                        if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send('{"command":"setTarget","name":"' + targetName + '"}');
+                        }
+                    });
+                    list.appendChild(li);
+                }
+            };
+
+            for (var i = 0; i < tabs.length; i++) {
+                tabs[i].addEventListener('click', function() {
+                    for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove('active');
+                    this.classList.add('active');
+                    currentTab = this.getAttribute('data-tab');
+                    window.renderTargetList();
+                });
+            }
+
+            clearBtn.addEventListener('click', function() {
+                nameEl.textContent = 'None';
+                var all = list.querySelectorAll('li');
+                for (var j = 0; j < all.length; j++) all[j].classList.remove('active');
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send('{"command":"clearTarget"}');
+                }
+            });
+        })();
+
+        // --- Orbital map renderer ---
+        var omState = {
+            orbit: null, refBody: null, orbitingBodies: [], nearbyVessels: [],
+            targetOrbit: null, lastUpdateTime: 0, vesselName: '',
+            zoom: 1.0
+        };
+
+        (function() {
+            var canvas = document.getElementById('orbitalMap');
+            var ctx = canvas.getContext('2d');
+            var W = canvas.width, H = canvas.height;
+            var cx = W / 2, cy = H / 2;
+            var PI = Math.PI, TAU = 2 * PI;
+            var DEG = PI / 180, RAD = 180 / PI;
+
+            // --- Zoom controls ---
+            var ZOOM_MIN = 0.1, ZOOM_MAX = 50, ZOOM_STEP = 1.15;
+            canvas.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                if (e.deltaY < 0) {
+                    omState.zoom = Math.min(omState.zoom * ZOOM_STEP, ZOOM_MAX);
+                } else {
+                    omState.zoom = Math.max(omState.zoom / ZOOM_STEP, ZOOM_MIN);
+                }
+            }, { passive: false });
+            canvas.addEventListener('dblclick', function() {
+                omState.zoom = 1.0;
+            });
+
+            // --- Mouse tracking for hover tooltips ---
+            var mouseX = -1, mouseY = -1;
+            canvas.addEventListener('mousemove', function(e) {
+                var rect = canvas.getBoundingClientRect();
+                mouseX = (e.clientX - rect.left) * (W / rect.width);
+                mouseY = (e.clientY - rect.top) * (H / rect.height);
+            });
+            canvas.addEventListener('mouseleave', function() {
+                mouseX = -1; mouseY = -1;
+            });
+
+            // --- Background ---
+            function drawStars() {
+                var seed = 42;
+                for (var i = 0; i < 80; i++) {
+                    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                    var sx = (seed % W);
+                    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                    var sy = (seed % H);
+                    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                    var brightness = 0.15 + (seed % 100) / 250;
+                    ctx.fillStyle = 'rgba(51, 255, 51, ' + brightness + ')';
+                    ctx.fillRect(sx, sy, 1, 1);
+                }
+            }
+
+            function drawGrid() {
+                ctx.strokeStyle = '#0a1a0a';
+                ctx.lineWidth = 1;
+                var spacing = 40;
+                for (var x = spacing; x < W; x += spacing) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+                }
+                for (var y = spacing; y < H; y += spacing) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+                }
+            }
+
+            // --- Kepler solver ---
+            function meanToTrue(M, ecc) {
+                if (ecc < 1.0) {
+                    // Elliptical: solve M = E - ecc*sin(E)
+                    var E = M;
+                    for (var i = 0; i < 6; i++) {
+                        E = E - (E - ecc * Math.sin(E) - M) / (1 - ecc * Math.cos(E));
+                    }
+                    var ta = 2 * Math.atan2(Math.sqrt(1 + ecc) * Math.sin(E / 2),
+                                             Math.sqrt(1 - ecc) * Math.cos(E / 2));
+                    return ta;
+                } else {
+                    // Hyperbolic: solve M = ecc*sinh(H) - H
+                    var H = M;
+                    for (var i = 0; i < 8; i++) {
+                        H = H - (ecc * Math.sinh(H) - H - M) / (ecc * Math.cosh(H) - 1);
+                    }
+                    var ta = 2 * Math.atan2(Math.sqrt(ecc + 1) * Math.sinh(H / 2),
+                                             Math.sqrt(ecc - 1) * Math.cosh(H / 2));
+                    return ta;
+                }
+            }
+
+            // --- Orbital position (returns pixel offset from body center) ---
+            function orbitalPosition(sma, ecc, lpeDeg, trueAnomalyDeg, scale) {
+                var ta = trueAnomalyDeg * DEG;
+                var lpe = lpeDeg * DEG;
+                var absSma = Math.abs(sma);
+                var r;
+                if (ecc < 1.0) {
+                    r = absSma * (1 - ecc * ecc) / (1 + ecc * Math.cos(ta));
+                } else {
+                    r = absSma * (ecc * ecc - 1) / (1 + ecc * Math.cos(ta));
+                }
+                var angle = lpe + ta;
+                return { x: r * Math.cos(angle) * scale, y: -r * Math.sin(angle) * scale };
+            }
+
+            // --- Draw an orbit ellipse (or hyperbola) ---
+            function drawOrbitEllipse(sma, ecc, lpeDeg, scale, color, lineWidth, dashed, soiRadius) {
+                var lpe = lpeDeg * DEG;
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.setLineDash(dashed ? [4, 4] : []);
+                ctx.beginPath();
+
+                if (ecc < 1.0) {
+                    // Elliptical orbit
+                    var a = Math.abs(sma) * scale;
+                    var b = a * Math.sqrt(1 - ecc * ecc);
+                    // Center of ellipse is offset from focus by sma*ecc AWAY from periapsis (toward apoapsis)
+                    var offset = sma * ecc * scale;
+                    var ecx = cx - offset * Math.cos(lpe);
+                    var ecy = cy + offset * Math.sin(lpe);
+                    ctx.ellipse(ecx, ecy, a, b, -lpe, 0, TAU);
+                } else {
+                    // Hyperbolic orbit: draw polyline clipped to SOI
+                    var asymptoteTa = Math.acos(-1 / ecc);
+                    var maxTa = 0.95 * asymptoteTa;
+                    // Clip to SOI if available
+                    if (soiRadius && soiRadius > 0) {
+                        var absSma = Math.abs(sma);
+                        var p = absSma * (ecc * ecc - 1);
+                        var cosTaAtSoi = (p / soiRadius - 1) / ecc;
+                        if (cosTaAtSoi >= -1 && cosTaAtSoi <= 1) {
+                            var soiTa = Math.acos(cosTaAtSoi);
+                            if (soiTa < maxTa) maxTa = soiTa;
+                        }
+                    }
+                    var steps = 120;
+                    var absSma = Math.abs(sma);
+                    for (var i = 0; i <= steps; i++) {
+                        var ta = -maxTa + (2 * maxTa * i / steps);
+                        var r = absSma * (ecc * ecc - 1) / (1 + ecc * Math.cos(ta));
+                        var angle = lpe + ta;
+                        var px = cx + r * Math.cos(angle) * scale;
+                        var py = cy - r * Math.sin(angle) * scale;
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // --- Draw central body ---
+            function drawCentralBody(bodyR, name, hasAtmo, atmoH, scale) {
+                var r = Math.max(bodyR * scale, 4);
+                var atmoR = hasAtmo ? Math.max((bodyR + atmoH) * scale, r + 3) : 0;
+
+                // Atmosphere glow
+                if (hasAtmo && atmoR > 0) {
+                    var atmosGrad = ctx.createRadialGradient(cx, cy, r, cx, cy, atmoR + 12);
+                    atmosGrad.addColorStop(0, 'rgba(51, 255, 51, 0.08)');
+                    atmosGrad.addColorStop(1, 'rgba(51, 255, 51, 0)');
+                    ctx.fillStyle = atmosGrad;
+                    ctx.beginPath(); ctx.arc(cx, cy, atmoR + 12, 0, TAU); ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(51, 255, 51, 0.15)'; ctx.lineWidth = 1;
+                    ctx.setLineDash([3, 3]);
+                    ctx.beginPath(); ctx.arc(cx, cy, atmoR, 0, TAU); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Body fill
+                var bodyGrad = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.05, cx, cy, r);
+                bodyGrad.addColorStop(0, '#1a4a1a'); bodyGrad.addColorStop(1, '#0a2a0a');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+
+                // Body outline
+                ctx.strokeStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 6; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Label
+                ctx.fillStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 4;
+                ctx.font = '11px "Fira Code", monospace'; ctx.textAlign = 'center';
+                ctx.fillText(name.toUpperCase(), cx, cy + r + 16);
+                ctx.shadowBlur = 0;
+            }
+
+            // --- Draw Ap/Pe markers ---
+            function drawApPeMarkers(sma, ecc, lpeDeg, scale) {
+                var lpe = lpeDeg * DEG;
+                var rPe = Math.abs(sma) * (1 - ecc);
+                if (ecc >= 1.0) rPe = Math.abs(sma) * (ecc - 1);
+
+                // Periapsis at trueAnomaly=0 → angle = lpe
+                var peX = cx + rPe * scale * Math.cos(lpe);
+                var peY = cy - rPe * scale * Math.sin(lpe);
+
+                ctx.font = '10px "Fira Code", monospace'; ctx.textAlign = 'center';
+
+                if (ecc < 1.0) {
+                    // Apoapsis at trueAnomaly=180° → angle = lpe + PI
+                    var rAp = Math.abs(sma) * (1 + ecc);
+                    var apX = cx + rAp * scale * Math.cos(lpe + PI);
+                    var apY = cy - rAp * scale * Math.sin(lpe + PI);
+
+                    // Ap marker (triangle pointing up in screen coords)
+                    ctx.fillStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(apX, apY - 6); ctx.lineTo(apX - 4, apY + 4); ctx.lineTo(apX + 4, apY + 4);
+                    ctx.closePath(); ctx.fill();
+                    ctx.fillText('Ap', apX, apY - 12);
+                    ctx.shadowBlur = 0;
+                }
+
+                // Pe marker (triangle pointing down)
+                ctx.fillStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 4;
+                ctx.beginPath();
+                ctx.moveTo(peX, peY + 6); ctx.lineTo(peX - 4, peY - 4); ctx.lineTo(peX + 4, peY - 4);
+                ctx.closePath(); ctx.fill();
+                ctx.fillText('Pe', peX, peY + 18);
+                ctx.shadowBlur = 0;
+            }
+
+            // --- Draw vessel trail ---
+            function drawTrail(sma, ecc, lpeDeg, trueAnomalyDeg, scale) {
+                var steps = 40;
+                var trailArc = 15; // degrees
+                for (var i = 0; i < steps; i++) {
+                    var ta = trueAnomalyDeg - (i / steps) * trailArc;
+                    var pos = orbitalPosition(sma, ecc, lpeDeg, ta, scale);
+                    var px = cx + pos.x, py = cy + pos.y;
+                    if (px < -10 || px > W + 10 || py < -10 || py > H + 10) continue;
+                    var alpha = (1 - i / steps) * 0.4;
+                    ctx.fillStyle = 'rgba(51, 255, 51, ' + alpha + ')';
+                    ctx.beginPath(); ctx.arc(px, py, 1.5, 0, TAU); ctx.fill();
+                }
+            }
+
+            // --- Draw active vessel ---
+            function drawActiveVessel(sma, ecc, lpeDeg, trueAnomalyDeg, scale, name) {
+                var pos = orbitalPosition(sma, ecc, lpeDeg, trueAnomalyDeg, scale);
+                var px = cx + pos.x, py = cy + pos.y;
+
+                // Glow
+                var glow = ctx.createRadialGradient(px, py, 0, px, py, 12);
+                glow.addColorStop(0, 'rgba(51, 255, 51, 0.4)');
+                glow.addColorStop(1, 'rgba(51, 255, 51, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(px, py, 12, 0, TAU); ctx.fill();
+
+                // Dot
+                ctx.fillStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 8;
+                ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Prograde velocity vector arrow (tangent to orbit)
+                var ta = trueAnomalyDeg * DEG;
+                var lpe = lpeDeg * DEG;
+                var angle = lpe + ta;
+                // Tangent direction: perpendicular to radial, in prograde direction
+                var tx = -Math.sin(angle);
+                var ty = Math.cos(angle); // canvas Y negated
+                // For elliptical, adjust tangent with eccentricity
+                var rx = Math.cos(angle);
+                var ry = -Math.sin(angle);
+                tx = tx + ecc * Math.sin(ta) * rx / (1 + ecc * Math.cos(ta));
+                ty = ty - ecc * Math.sin(ta) * ry / (1 + ecc * Math.cos(ta));
+                var len = Math.sqrt(tx * tx + ty * ty);
+                tx = (tx / len) * 25; ty = (ty / len) * 25;
+                // Negate Y for canvas
+                ty = -ty;
+
+                ctx.strokeStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 4; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + tx, py + ty); ctx.stroke();
+                var ax = tx / 25, ay = ty / 25;
+                ctx.beginPath();
+                ctx.moveTo(px + tx, py + ty);
+                ctx.lineTo(px + tx - ax * 6 - ay * 3, py + ty - ay * 6 + ax * 3);
+                ctx.moveTo(px + tx, py + ty);
+                ctx.lineTo(px + tx - ax * 6 + ay * 3, py + ty - ay * 6 - ax * 3);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Label
+                ctx.fillStyle = '#33ff33'; ctx.font = '10px "Fira Code", monospace'; ctx.textAlign = 'left';
+                ctx.fillText(name || 'VESSEL', px + 10, py - 10);
+            }
+
+            // --- Draw moon dot + label ---
+            function drawMoon(moon, scale) {
+                var pos = orbitalPosition(moon.sma, moon.ecc, moon.lpe, moon.trueAnomaly, scale);
+                var px = cx + pos.x, py = cy + pos.y;
+                if (px < -20 || px > W + 20 || py < -20 || py > H + 20) return;
+
+                var r = Math.max(moon.radius * scale, 3);
+                r = Math.min(r, 10); // Cap visual size
+
+                ctx.fillStyle = '#1a9a1a';
+                ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+
+                ctx.fillStyle = '#1a9a1a'; ctx.font = '9px "Fira Code", monospace'; ctx.textAlign = 'center';
+                ctx.fillText(moon.name, px, py - r - 5);
+            }
+
+            // --- Draw nearby vessel marker (small square) ---
+            function drawNearbyVessel(v, scale) {
+                var pos = orbitalPosition(v.sma, v.ecc, v.lpe, v.trueAnomaly, scale);
+                var px = cx + pos.x, py = cy + pos.y;
+                if (px < -20 || px > W + 20 || py < -20 || py > H + 20) return;
+
+                ctx.fillStyle = '#1a9a1a';
+                ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
+
+                ctx.fillStyle = '#1a9a1a'; ctx.font = '8px "Fira Code", monospace'; ctx.textAlign = 'center';
+                ctx.fillText(v.name, px, py - 8);
+            }
+
+            // --- Draw target marker (amber diamond) ---
+            function drawTargetMarker(t, scale) {
+                var pos = orbitalPosition(t.sma, t.ecc, t.lpe, t.trueAnomaly, scale);
+                var px = cx + pos.x, py = cy + pos.y;
+                if (px < -20 || px > W + 20 || py < -20 || py > H + 20) return;
+
+                ctx.fillStyle = '#aa8800'; ctx.shadowColor = '#aa8800'; ctx.shadowBlur = 4;
+                ctx.beginPath();
+                ctx.moveTo(px, py - 5); ctx.lineTo(px + 5, py);
+                ctx.lineTo(px, py + 5); ctx.lineTo(px - 5, py);
+                ctx.closePath(); ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#aa8800'; ctx.font = '9px "Fira Code", monospace'; ctx.textAlign = 'center';
+                ctx.fillText(t.name, px, py - 10);
+            }
+
+            // --- Format number with commas ---
+            function fmtNum(n) {
+                if (n === undefined || n === null) return '-';
+                return Math.round(n).toLocaleString();
+            }
+
+            // --- Hover tooltip ---
+            var hitTargets = [];
+            var HIT_RADIUS = 12;
+
+            function buildOrbitInfo(obj, bodyRadius) {
+                var lines = [obj.name];
+                if (obj.ecc < 1.0) {
+                    var ap = obj.sma * (1 + obj.ecc) - bodyRadius;
+                    var pe = obj.sma * (1 - obj.ecc) - bodyRadius;
+                    lines.push('Ap: ' + fmtNum(ap) + ' m');
+                    lines.push('Pe: ' + fmtNum(pe) + ' m');
+                } else {
+                    var pe = Math.abs(obj.sma) * (obj.ecc - 1) - bodyRadius;
+                    lines.push('ESCAPE TRAJECTORY');
+                    lines.push('Pe: ' + fmtNum(pe) + ' m');
+                }
+                lines.push('Inc: ' + (obj.inc !== undefined ? obj.inc.toFixed(1) + '\u00b0' : '-'));
+                lines.push('Ecc: ' + (obj.ecc !== undefined ? obj.ecc.toFixed(3) : '-'));
+                return lines;
+            }
+
+            function drawTooltip(lines, tx, ty) {
+                ctx.font = '10px "Fira Code", monospace';
+                var padding = 6;
+                var lineH = 14;
+                var maxW = 0;
+                for (var i = 0; i < lines.length; i++) {
+                    var w = ctx.measureText(lines[i]).width;
+                    if (w > maxW) maxW = w;
+                }
+                var boxW = maxW + padding * 2;
+                var boxH = lines.length * lineH + padding * 2;
+                // Position tooltip near mouse, keep on screen
+                var bx = tx + 14;
+                var by = ty - boxH / 2;
+                if (bx + boxW > W - 4) bx = tx - 14 - boxW;
+                if (by < 4) by = 4;
+                if (by + boxH > H - 4) by = H - 4 - boxH;
+
+                ctx.fillStyle = 'rgba(5, 12, 5, 0.92)';
+                ctx.strokeStyle = '#1a9a1a';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([]);
+                ctx.fillRect(bx, by, boxW, boxH);
+                ctx.strokeRect(bx, by, boxW, boxH);
+
+                ctx.fillStyle = '#33ff33';
+                ctx.textAlign = 'left';
+                for (var i = 0; i < lines.length; i++) {
+                    ctx.fillStyle = i === 0 ? '#33ff33' : '#1a9a1a';
+                    ctx.fillText(lines[i], bx + padding, by + padding + (i + 1) * lineH - 3);
+                }
+            }
+
+            // --- Animation loop ---
+            function animate() {
+                ctx.clearRect(0, 0, W, H);
+                ctx.fillStyle = '#050805'; ctx.fillRect(0, 0, W, H);
+                drawGrid();
+                drawStars();
+
+                var o = omState.orbit;
+                var rb = omState.refBody;
+
+                // No data yet
+                if (!o || !rb) {
+                    ctx.fillStyle = '#33ff33'; ctx.font = '12px "Fira Code", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('AWAITING TELEMETRY...', cx, cy);
+                    requestAnimationFrame(animate);
+                    return;
+                }
+
+                // --- Auto-scale ---
+                var absSma = Math.abs(o.sma);
+                var viewRadius;
+                if (o.ecc < 1.0) {
+                    viewRadius = (rb.radius + o.ap) * 1.3;
+                } else {
+                    // Hyperbolic: use SOI radius if available, otherwise fallback
+                    viewRadius = rb.soi ? rb.soi * 1.1 : (rb.radius + Math.abs(o.pe)) * 3;
+                }
+                viewRadius = Math.max(viewRadius, rb.radius * 2);
+
+                // Expand for target orbit if present
+                var tgt = omState.targetOrbit;
+                if (tgt && tgt.ecc < 1.0) {
+                    var tgtAp = Math.abs(tgt.sma) * (1 + tgt.ecc);
+                    viewRadius = Math.max(viewRadius, tgtAp * 1.3);
+                }
+
+                // Expand for moons if visible
+                for (var mi = 0; mi < omState.orbitingBodies.length; mi++) {
+                    var m = omState.orbitingBodies[mi];
+                    var moonAp = Math.abs(m.sma) * (1 + m.ecc);
+                    if (moonAp < viewRadius * 2) {
+                        viewRadius = Math.max(viewRadius, moonAp * 1.15);
+                    }
+                }
+
+                var scale = ((Math.min(W / 2, H / 2) - 30) / viewRadius) * omState.zoom;
+
+                // --- Interpolate vessel position ---
+                var dt = (performance.now() - omState.lastUpdateTime) / 1000;
+                var interpTa;
+                if (o.ecc < 1.0 && o.meanMotion > 0) {
+                    var M = (o.meanAnomaly * DEG) + o.meanMotion * dt;
+                    M = M % TAU;
+                    if (M < 0) M += TAU;
+                    interpTa = meanToTrue(M, o.ecc) * RAD;
+                } else if (o.ecc >= 1.0 && o.meanMotion !== 0) {
+                    var Mh = (o.meanAnomaly * DEG) + o.meanMotion * dt;
+                    interpTa = meanToTrue(Mh, o.ecc) * RAD;
+                } else {
+                    interpTa = o.trueAnomaly;
+                }
+
+                // --- Center view on vessel ---
+                var vesselOff = orbitalPosition(o.sma, o.ecc, o.lpe, interpTa, scale);
+                var panX = -(vesselOff.x); // shift so vessel pixel offset lands at cx,cy
+                var panY = -(vesselOff.y);
+
+                // --- Build hit targets for hover tooltips ---
+                hitTargets = [];
+                // Central body
+                hitTargets.push({ x: cx + panX, y: cy + panY, lines: [
+                    rb.name, 'Radius: ' + fmtNum(rb.radius) + ' m',
+                    rb.hasAtmo ? 'Atmo: ' + fmtNum(rb.atmoHeight) + ' m' : 'No atmosphere'
+                ]});
+                // Moons
+                for (var hi = 0; hi < omState.orbitingBodies.length; hi++) {
+                    var hm = omState.orbitingBodies[hi];
+                    var hmPos = orbitalPosition(hm.sma, hm.ecc, hm.lpe, hm.trueAnomaly, scale);
+                    hitTargets.push({ x: cx + hmPos.x + panX, y: cy + hmPos.y + panY,
+                        lines: buildOrbitInfo(hm, rb.radius) });
+                }
+                // Nearby vessels
+                for (var hi = 0; hi < omState.nearbyVessels.length; hi++) {
+                    var hnv = omState.nearbyVessels[hi];
+                    var hnvPos = orbitalPosition(hnv.sma, hnv.ecc, hnv.lpe, hnv.trueAnomaly, scale);
+                    hitTargets.push({ x: cx + hnvPos.x + panX, y: cy + hnvPos.y + panY,
+                        lines: buildOrbitInfo(hnv, rb.radius) });
+                }
+                // Target
+                if (tgt) {
+                    var htPos = orbitalPosition(tgt.sma, tgt.ecc, tgt.lpe, tgt.trueAnomaly, scale);
+                    hitTargets.push({ x: cx + htPos.x + panX, y: cy + htPos.y + panY,
+                        lines: buildOrbitInfo(tgt, rb.radius) });
+                }
+
+                ctx.save();
+                ctx.translate(panX, panY);
+
+                var soiR = rb.soi || 0;
+
+                // --- Layer 1: Moon orbit ellipses ---
+                for (var i = 0; i < omState.orbitingBodies.length; i++) {
+                    var moon = omState.orbitingBodies[i];
+                    drawOrbitEllipse(moon.sma, moon.ecc, moon.lpe, scale,
+                        'rgba(51, 255, 51, 0.12)', 1, true, soiR);
+                }
+
+                // --- Layer 2: Nearby vessel orbit ellipses ---
+                for (var i = 0; i < omState.nearbyVessels.length; i++) {
+                    var nv = omState.nearbyVessels[i];
+                    drawOrbitEllipse(nv.sma, nv.ecc, nv.lpe, scale,
+                        'rgba(51, 255, 51, 0.08)', 1, true, soiR);
+                }
+
+                // --- Layer 3: Target orbit ellipse ---
+                if (tgt) {
+                    drawOrbitEllipse(tgt.sma, tgt.ecc, tgt.lpe, scale,
+                        '#aa8800', 1.5, false, soiR);
+                }
+
+                // --- Layer 4: Vessel orbit ellipse ---
+                drawOrbitEllipse(o.sma, o.ecc, o.lpe, scale,
+                    '#1a9a1a', 1.5, false, soiR);
+
+                // --- Layer 4b: SOI boundary (shown on escape trajectories) ---
+                if (o.ecc >= 1.0 && soiR > 0) {
+                    var soiPixR = soiR * scale;
+                    ctx.strokeStyle = 'rgba(51, 255, 51, 0.12)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([6, 6]);
+                    ctx.beginPath(); ctx.arc(cx, cy, soiPixR, 0, TAU); ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // --- Layer 5: Central body ---
+                drawCentralBody(rb.radius, rb.name, rb.hasAtmo, rb.atmoHeight, scale);
+
+                // --- Layer 6: Moon dots + labels ---
+                for (var i = 0; i < omState.orbitingBodies.length; i++) {
+                    drawMoon(omState.orbitingBodies[i], scale);
+                }
+
+                // --- Layer 7: Nearby vessel markers ---
+                for (var i = 0; i < omState.nearbyVessels.length; i++) {
+                    drawNearbyVessel(omState.nearbyVessels[i], scale);
+                }
+
+                // --- Layer 8: Target position marker ---
+                if (tgt) {
+                    drawTargetMarker(tgt, scale);
+                }
+
+                // --- Layer 9: Ap/Pe markers ---
+                drawApPeMarkers(o.sma, o.ecc, o.lpe, scale);
+
+                // --- Layer 10: Vessel trail ---
+                drawTrail(o.sma, o.ecc, o.lpe, interpTa, scale);
+
+                // --- Layer 11: Active vessel ---
+                drawActiveVessel(o.sma, o.ecc, o.lpe, interpTa, scale, omState.vesselName);
+
+                ctx.restore();
+
+                // --- Hover tooltip (drawn in screen space) ---
+                if (mouseX >= 0 && mouseY >= 0) {
+                    var closest = null, closestDist = HIT_RADIUS;
+                    for (var hi = 0; hi < hitTargets.length; hi++) {
+                        var ht = hitTargets[hi];
+                        var dx = mouseX - ht.x, dy = mouseY - ht.y;
+                        var dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < closestDist) {
+                            closestDist = dist;
+                            closest = ht;
+                        }
+                    }
+                    if (closest) {
+                        drawTooltip(closest.lines, mouseX, mouseY);
+                        canvas.style.cursor = 'pointer';
+                    } else {
+                        canvas.style.cursor = '';
+                    }
+                }
+
+                // --- Zoom indicator (drawn in screen space) ---
+                if (omState.zoom !== 1.0) {
+                    var zoomText = omState.zoom.toFixed(1) + 'x';
+                    ctx.fillStyle = 'rgba(51, 255, 51, 0.5)';
+                    ctx.font = '10px "Fira Code", monospace';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('ZOOM ' + zoomText, 8, H - 8);
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+        })();
+
+        // --- Telemetry handler ---
+        window.onTelemetry = function(d) {
+            document.getElementById('vesselName').textContent = d.vesselName || '-';
+            document.getElementById('bodyName').textContent = d.bodyName || '-';
+            document.getElementById('crewCount').textContent = d.crewCount;
+            document.getElementById('crewCapacity').textContent = d.crewCapacity;
+            document.getElementById('mass').textContent = d.mass;
+            document.getElementById('dryMass').textContent = d.dryMass;
+            if (d.met !== undefined) document.getElementById('met').textContent = formatMET(d.met);
+            if (d.crew) updateCrew(d.crew);
+            if (d.currentStage !== undefined) document.getElementById('currentStage').textContent = d.currentStage;
+            if (d.targetName !== undefined) document.getElementById('targetName').textContent = d.targetName;
+            if (d.bodies) { cachedBodies = d.bodies; window.renderTargetList(); }
+            if (d.vessels) { cachedVessels = d.vessels; window.renderTargetList(); }
+
+            // Orbital map data
+            if (d.orbit) {
+                omState.orbit = d.orbit;
+                omState.lastUpdateTime = performance.now();
+                var o = d.orbit;
+                var isEscape = o.ecc >= 1.0;
+                document.getElementById('omAp').textContent = isEscape ? 'ESCAPE' : Math.round(o.ap).toLocaleString();
+                document.getElementById('omPe').textContent = Math.round(o.pe).toLocaleString();
+                document.getElementById('omInc').textContent = o.inc !== undefined ? o.inc.toFixed(1) : '-';
+                document.getElementById('omEcc').textContent = o.ecc !== undefined ? o.ecc.toFixed(3) : '-';
+                document.getElementById('omPer').textContent = isEscape ? 'N/A' : (o.period !== undefined ? Math.round(o.period).toLocaleString() : '-');
+            }
+            if (d.refBody) {
+                omState.refBody = d.refBody;
+                document.getElementById('omSystemLabel').textContent = d.refBody.name.toUpperCase() + ' SYSTEM';
+            }
+            if (d.orbitingBodies) omState.orbitingBodies = d.orbitingBodies;
+            if (d.nearbyVessels) omState.nearbyVessels = d.nearbyVessels;
+            omState.targetOrbit = d.targetOrbit || null;
+            omState.vesselName = d.vesselName || '';
+        };
+    </script>
+    <script src="common.js"></script>
+    <script src="clock.js"></script>
+    <script src="camera-panel.js"></script>
+</body>
+</html>

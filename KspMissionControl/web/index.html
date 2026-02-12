@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>KSP Mission Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-header">
+        <div>
+            <h1>KSP Mission Control</h1>
+            <p class="status-line">
+                <span class="status-dot disconnected" id="statusDot"></span>
+                <span id="status">Connecting...</span>
+            </p>
+        </div>
+        <div class="ksp-clock">
+            <span class="clock-label">Universal Time</span>
+            <span id="kspClock">Year 1, Day 1, 00:00:00</span>
+        </div>
+    </div>
+    <div class="page-content">
+        <p>Select a console station:</p>
+        <div class="station-grid">
+            <a href="mission.html" class="station-card">
+                <h2>Mission</h2>
+                <p>Flight overview, crew status, and mission elapsed time</p>
+            </a>
+            <a href="fido.html" class="station-card">
+                <h2>FIDO</h2>
+                <p>Flight dynamics, orbital parameters, and trajectory data</p>
+            </a>
+            <a href="eecom.html" class="station-card">
+                <h2>EECOM</h2>
+                <p>Electrical systems, resources, and consumables</p>
+            </a>
+            <a href="capcom.html" class="station-card">
+                <h2>CAPCOM</h2>
+                <p>Communications, crew reports, and mission log</p>
+            </a>
+        </div>
+    </div>
+    <script src="common.js"></script>
+    <script src="clock.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Path to your KSP installation root (enables deploy after build) -->
+    <KspDir>/path/to/KSP</KspDir>
+    <!-- Path to KSP's Managed directory (assembly references) -->
+    <KspManaged>$(KspDir)/KSP_Data/Managed</KspManaged>
+  </PropertyGroup>
+</Project>

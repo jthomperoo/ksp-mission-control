@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FIDO - KSP Mission Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-header">
+        <div>
+            <h1>FIDO</h1>
+            <p class="status-line">
+                <span class="status-dot disconnected" id="statusDot"></span>
+                <span id="status">Connecting...</span>
+                &mdash; Flight Dynamics Officer
+            </p>
+        </div>
+        <div style="display:flex; align-items:center; gap:1.5em;">
+            <div class="ksp-clock">
+                <span class="clock-label">Universal Time</span>
+                <span id="kspClock">Year 1, Day 1, 00:00:00</span>
+            </div>
+            <a href="index.html" class="nav-back">&lt; Back</a>
+        </div>
+    </div>
+    <div class="page-content">
+        <!-- Top readouts -->
+        <div class="grid grid-3">
+            <div class="panel">
+                <div class="panel-header"><h3>Altitude</h3></div>
+                <div class="data-value" id="altitude">-</div>
+                <div class="data-unit">m</div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Orbital Velocity</h3></div>
+                <div class="data-value" id="orbVel">-</div>
+                <div class="data-unit">m/s</div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Surface Velocity</h3></div>
+                <div class="data-value" id="srfVel">-</div>
+                <div class="data-unit">m/s</div>
+            </div>
+        </div>
+
+        <!-- Flight Controls: Throttle | Navball | Joystick -->
+        <div class="grid navball-row">
+            <!-- Throttle -->
+            <div class="panel">
+                <div class="panel-header"><h3>Throttle</h3></div>
+                <div class="throttle-container">
+                    <div class="throttle-readout" id="throttleReadout">0%</div>
+                    <div class="throttle-track">
+                        <input type="range" id="throttleSlider" min="0" max="100" value="0" step="1">
+                    </div>
+                    <div class="throttle-label">0 &mdash; 100%</div>
+                </div>
+            </div>
+
+            <!-- Navball -->
+            <div class="panel" style="display:flex; flex-direction:column; align-items:center;">
+                <div class="panel-header" style="width:100%;"><h3>Navigation Ball</h3></div>
+                <div style="position:relative; margin:0.5em 0;">
+                    <canvas id="navball" width="280" height="280"></canvas>
+                </div>
+                <div style="display:flex; gap:2em; margin-top:0.5em; font-size:0.85em;">
+                    <div><span class="data-label">HDG</span> <span id="nbHeading">045</span><span class="data-unit">deg</span></div>
+                    <div><span class="data-label">PIT</span> <span id="nbPitch">+12</span><span class="data-unit">deg</span></div>
+                    <div><span class="data-label">RLL</span> <span id="nbRoll">-03</span><span class="data-unit">deg</span></div>
+                </div>
+            </div>
+
+            <!-- Attitude Joystick -->
+            <div class="panel">
+                <div class="panel-header"><h3>Attitude Control</h3></div>
+                <div class="joystick-container">
+                    <canvas id="joystickCanvas" class="joystick-canvas" width="200" height="200"></canvas>
+                    <div class="joystick-readout">
+                        <div><span class="data-label">PIT</span> <span id="joyPitch">0.00</span></div>
+                        <div><span class="data-label">YAW</span> <span id="joyYaw">0.00</span></div>
+                    </div>
+                    <div class="roll-container">
+                        <div class="roll-readout"><span class="data-label">Roll</span> <span id="rollReadout">0.00</span></div>
+                        <input type="range" id="rollSlider" min="-100" max="100" value="0" step="1">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Landing/G-Force | Orbital Parameters + Attitude -->
+        <div class="grid grid-2">
+            <div class="grid grid-2">
+                <div class="panel">
+                    <div class="panel-header"><h3>Landing</h3></div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">Gear</span>
+                        <div class="toggle-switch" data-control="gear">
+                            <span class="toggle-state on">On</span>
+                            <span class="toggle-state off">Off</span>
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">Brakes</span>
+                        <div class="toggle-switch" data-control="brakes">
+                            <span class="toggle-state on">On</span>
+                            <span class="toggle-state off">Off</span>
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">SAS</span>
+                        <div class="toggle-switch" data-control="sas">
+                            <span class="toggle-state on">On</span>
+                            <span class="toggle-state off">Off</span>
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header"><h3>G-Force</h3></div>
+                    <div class="data-value" id="gForce">-</div>
+                    <div class="data-unit">g</div>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:1em;">
+                <div class="panel">
+                    <div class="panel-header"><h3>Orbital Parameters</h3></div>
+                    <table>
+                        <tr><th>Parameter</th><th>Value</th></tr>
+                        <tr><td>Apoapsis</td><td><span id="apoapsis">-</span> <span class="data-unit">m</span></td></tr>
+                        <tr><td>Periapsis</td><td><span id="periapsis">-</span> <span class="data-unit">m</span></td></tr>
+                        <tr><td>Inclination</td><td><span id="inclination">-</span> <span class="data-unit">deg</span></td></tr>
+                        <tr><td>Eccentricity</td><td><span id="eccentricity">-</span></td></tr>
+                        <tr><td>Orbital Period</td><td><span id="period">-</span></td></tr>
+                        <tr><td>Time to Ap</td><td><span id="timeToAp">-</span></td></tr>
+                        <tr><td>Time to Pe</td><td><span id="timeToPe">-</span></td></tr>
+                    </table>
+                </div>
+                <div class="panel">
+                    <div class="panel-header"><h3>Attitude</h3></div>
+                    <table>
+                        <tr><th>Axis</th><th>Value</th></tr>
+                        <tr><td>Heading</td><td><span id="heading">-</span> <span class="data-unit">deg</span></td></tr>
+                        <tr><td>Pitch</td><td><span id="pitch">-</span> <span class="data-unit">deg</span></td></tr>
+                        <tr><td>Roll</td><td><span id="roll">-</span> <span class="data-unit">deg</span></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAS Mode + Camera -->
+        <div class="grid">
+            <div class="panel">
+                <div class="panel-header"><h3>SAS Autopilot Mode</h3></div>
+                <div class="sas-grid">
+                    <button class="sas-btn" data-sas="stability">Stability<br>Assist</button>
+                    <button class="sas-btn" data-sas="maneuver">Maneuver</button>
+                    <button class="sas-btn" data-sas="prograde">Prograde</button>
+                    <button class="sas-btn" data-sas="retrograde">Retrograde</button>
+                    <button class="sas-btn" data-sas="normal">Normal</button>
+                    <button class="sas-btn" data-sas="antiNormal">Anti-<br>Normal</button>
+                    <button class="sas-btn" data-sas="radial">Radial</button>
+                    <button class="sas-btn" data-sas="antiRadial">Anti-<br>Radial</button>
+                    <button class="sas-btn" data-sas="target">Target</button>
+                    <button class="sas-btn" data-sas="antiTarget">Anti-<br>Target</button>
+                </div>
+            </div>
+            <div id="cameraPanel"></div>
+        </div>
+    </div>
+    <script>
+        // --- Navball renderer ---
+        (function() {
+            var canvas = document.getElementById('navball');
+            var ctx = canvas.getContext('2d');
+            var W = canvas.width, H = canvas.height;
+            var cx = W / 2, cy = H / 2, r = W / 2 - 4;
+
+            function drawNavball(hdg, pit, rll) {
+                ctx.clearRect(0, 0, W, H);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.clip();
+
+                ctx.fillStyle = '#050a05';
+                ctx.fillRect(0, 0, W, H);
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rll * Math.PI / 180);
+
+                var pitchPx = (pit / 90) * r;
+
+                ctx.fillStyle = '#0d2a0d';
+                ctx.fillRect(-r, -r + pitchPx, r * 2, r - pitchPx);
+                ctx.fillStyle = '#0a1a0a';
+                ctx.fillRect(-r, pitchPx, r * 2, r - pitchPx);
+
+                ctx.strokeStyle = '#33ff33';
+                ctx.shadowColor = '#33ff33';
+                ctx.shadowBlur = 4;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-r, pitchPx);
+                ctx.lineTo(r, pitchPx);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                ctx.strokeStyle = '#1a6a1a';
+                ctx.lineWidth = 1;
+                ctx.font = '10px "Fira Code", monospace';
+                ctx.fillStyle = '#1a6a1a';
+                ctx.textAlign = 'center';
+                for (var p = -80; p <= 80; p += 10) {
+                    if (p === 0) continue;
+                    var y = pitchPx - (p / 90) * r;
+                    var halfW = (Math.abs(p) % 30 === 0) ? 40 : 20;
+                    ctx.beginPath();
+                    ctx.moveTo(-halfW, y);
+                    ctx.lineTo(halfW, y);
+                    ctx.stroke();
+                    if (Math.abs(p) % 30 === 0) {
+                        ctx.fillText(p + '', halfW + 12, y + 3);
+                        ctx.fillText(p + '', -halfW - 12, y + 3);
+                    }
+                }
+
+                ctx.fillStyle = '#33ff33';
+                ctx.font = '11px "Fira Code", monospace';
+                ctx.textAlign = 'center';
+                var cardinals = {0:'N', 90:'E', 180:'S', 270:'W'};
+                for (var h = 0; h < 360; h += 15) {
+                    var angle = h - hdg;
+                    var x = (angle / 180) * r;
+                    while (x < -r) x += r * 2;
+                    while (x > r) x -= r * 2;
+
+                    if (cardinals[h]) {
+                        ctx.shadowColor = '#33ff33';
+                        ctx.shadowBlur = 4;
+                        ctx.fillText(cardinals[h], x, pitchPx - 8);
+                        ctx.shadowBlur = 0;
+                    } else if (h % 30 === 0) {
+                        ctx.fillStyle = '#1a6a1a';
+                        ctx.fillText((h / 10) + '', x, pitchPx - 8);
+                        ctx.fillStyle = '#33ff33';
+                    }
+                    ctx.strokeStyle = (h % 30 === 0) ? '#1a9a1a' : '#0d3d0d';
+                    ctx.beginPath();
+                    ctx.moveTo(x, pitchPx + 2);
+                    ctx.lineTo(x, pitchPx + (h % 30 === 0 ? 8 : 5));
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+
+                ctx.strokeStyle = '#33ff33';
+                ctx.shadowColor = '#33ff33';
+                ctx.shadowBlur = 6;
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(cx - 40, cy); ctx.lineTo(cx - 14, cy); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 14, cy); ctx.lineTo(cx + 40, cy); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 14, cy + 8); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 14, cy); ctx.lineTo(cx + 14, cy + 8); ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                ctx.restore();
+
+                ctx.strokeStyle = '#1a3a1a'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+                ctx.strokeStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 6; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(cx, cy, r + 1, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#33ff33'; ctx.shadowColor = '#33ff33'; ctx.shadowBlur = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - r + 4); ctx.lineTo(cx - 6, cy - r - 6); ctx.lineTo(cx + 6, cy - r - 6);
+                ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+            }
+
+            window.drawNavball = drawNavball;
+            drawNavball(0, 0, 0);
+        })();
+
+        // --- SAS mode mapping (frontend data-sas <-> KSP enum) ---
+        var sasModeToEnum = {
+            stability: 'StabilityAssist',
+            maneuver: 'Maneuver',
+            prograde: 'Prograde',
+            retrograde: 'Retrograde',
+            normal: 'Normal',
+            antiNormal: 'Antinormal',
+            radial: 'RadialIn',
+            antiRadial: 'RadialOut',
+            target: 'Target',
+            antiTarget: 'AntiTarget'
+        };
+        var enumToSasMode = {};
+        for (var k in sasModeToEnum) enumToSasMode[sasModeToEnum[k]] = k;
+
+        function setToggleState(control, active) {
+            var el = document.querySelector('.toggle-switch[data-control="' + control + '"]');
+            if (el) {
+                if (active) el.classList.add('active');
+                else el.classList.remove('active');
+            }
+        }
+
+        // --- Telemetry handler ---
+        var sasBtns = document.querySelectorAll('.sas-btn');
+
+        window.onTelemetry = function(d) {
+            // Flight dynamics
+            document.getElementById('altitude').textContent = formatNum(d.altitude, 1);
+            document.getElementById('orbVel').textContent = formatNum(d.orbitalVelocity, 1);
+            document.getElementById('srfVel').textContent = formatNum(d.surfaceVelocity, 1);
+            document.getElementById('gForce').textContent = formatNum(d.gForce, 2);
+
+            // Orbital parameters
+            if (d.orbit) {
+                document.getElementById('apoapsis').textContent = formatNum(d.orbit.ap, 0);
+                document.getElementById('periapsis').textContent = formatNum(d.orbit.pe, 0);
+                document.getElementById('inclination').textContent = formatNum(d.orbit.inc, 2);
+                document.getElementById('eccentricity').textContent = formatNum(d.orbit.ecc, 4);
+                document.getElementById('period').textContent = formatTime(d.orbit.period);
+                document.getElementById('timeToAp').textContent = formatTime(d.orbit.timeToAp);
+                document.getElementById('timeToPe').textContent = formatTime(d.orbit.timeToPe);
+            }
+
+            // Attitude
+            if (d.heading !== undefined) {
+                document.getElementById('heading').textContent = formatNum(d.heading, 1);
+                document.getElementById('pitch').textContent = formatNum(d.pitch, 1);
+                document.getElementById('roll').textContent = formatNum(d.roll, 1);
+
+                document.getElementById('nbHeading').textContent = String(Math.round(d.heading)).padStart(3, '0');
+                document.getElementById('nbPitch').textContent = (d.pitch >= 0 ? '+' : '') + String(Math.round(d.pitch)).padStart(2, '0');
+                document.getElementById('nbRoll').textContent = (d.roll >= 0 ? '+' : '') + String(Math.round(d.roll)).padStart(2, '0');
+                window.drawNavball(d.heading, d.pitch, d.roll);
+            }
+
+            // Action group states
+            setToggleState('gear', d.gearDeployed);
+            setToggleState('brakes', d.brakesApplied);
+            setToggleState('sas', d.sasEnabled);
+
+            // Throttle sync from telemetry
+            if (d.throttle !== undefined && window.updateThrottleFromTelemetry)
+                window.updateThrottleFromTelemetry(d.throttle);
+
+            // SAS mode
+            if (d.sasMode) {
+                var activeSas = enumToSasMode[d.sasMode];
+                for (var j = 0; j < sasBtns.length; j++) {
+                    if (sasBtns[j].getAttribute('data-sas') === activeSas)
+                        sasBtns[j].classList.add('active');
+                    else
+                        sasBtns[j].classList.remove('active');
+                }
+            }
+        };
+
+        // --- Toggle switch commands ---
+        var toggleCmds = { gear: 'toggleGear', brakes: 'toggleBrakes', sas: 'toggleSAS' };
+        var toggles = document.querySelectorAll('.toggle-switch');
+        for (var i = 0; i < toggles.length; i++) {
+            toggles[i].addEventListener('click', function() {
+                var cmd = toggleCmds[this.getAttribute('data-control')];
+                if (cmd && window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({ command: cmd }));
+            });
+        }
+
+        // --- SAS mode button commands ---
+        for (var i = 0; i < sasBtns.length; i++) {
+            sasBtns[i].addEventListener('click', function() {
+                var enumName = sasModeToEnum[this.getAttribute('data-sas')];
+                if (enumName && window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({ command: 'setSASMode', mode: enumName }));
+            });
+        }
+
+        // --- Throttle control ---
+        (function() {
+            var slider = document.getElementById('throttleSlider');
+            var readout = document.getElementById('throttleReadout');
+            var sendTimer = null;
+            var userDragging = false;
+
+            function sendThrottle() {
+                var val = parseInt(slider.value, 10) / 100;
+                if (window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({ command: 'setThrottle', value: val }));
+            }
+
+            slider.addEventListener('mousedown', function() { userDragging = true; });
+            slider.addEventListener('touchstart', function() { userDragging = true; });
+            window.addEventListener('mouseup', function() { userDragging = false; });
+            window.addEventListener('touchend', function() { userDragging = false; });
+
+            slider.addEventListener('input', function() {
+                readout.textContent = slider.value + '%';
+                if (!sendTimer) {
+                    sendThrottle();
+                    sendTimer = setTimeout(function() { sendTimer = null; }, 50);
+                }
+            });
+
+            // Update from telemetry when user is not dragging
+            window.updateThrottleFromTelemetry = function(val) {
+                if (userDragging) return;
+                var pct = Math.round(val * 100);
+                slider.value = pct;
+                readout.textContent = pct + '%';
+            };
+        })();
+
+        // --- Attitude joystick ---
+        (function() {
+            var canvas = document.getElementById('joystickCanvas');
+            var ctx = canvas.getContext('2d');
+            var W = canvas.width, H = canvas.height;
+            var cx = W / 2, cy = H / 2, maxR = W / 2 - 10;
+            var stickX = 0, stickY = 0; // -1 to 1
+            var dragging = false;
+            var sendTimer = null;
+
+            function drawJoystick() {
+                ctx.clearRect(0, 0, W, H);
+
+                // Background circle
+                ctx.beginPath();
+                ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+                ctx.fillStyle = '#0d1f0d';
+                ctx.fill();
+                ctx.strokeStyle = '#1a3a1a';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Crosshair
+                ctx.strokeStyle = '#1a3a1a';
+                ctx.beginPath();
+                ctx.moveTo(cx - maxR, cy);
+                ctx.lineTo(cx + maxR, cy);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - maxR);
+                ctx.lineTo(cx, cy + maxR);
+                ctx.stroke();
+
+                // Inner guide circles
+                ctx.beginPath();
+                ctx.arc(cx, cy, maxR * 0.5, 0, Math.PI * 2);
+                ctx.strokeStyle = '#0d2a0d';
+                ctx.stroke();
+
+                // Stick position
+                var sx = cx + stickX * maxR;
+                var sy = cy - stickY * maxR; // invert Y: up = positive pitch
+                ctx.beginPath();
+                ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+                ctx.fillStyle = dragging ? '#33ff33' : '#1a9a1a';
+                ctx.fill();
+                ctx.strokeStyle = '#33ff33';
+                ctx.shadowColor = '#33ff33';
+                ctx.shadowBlur = dragging ? 10 : 4;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Line from center to stick
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(sx, sy);
+                ctx.strokeStyle = 'rgba(51, 255, 51, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            function updateStickFromEvent(e) {
+                var rect = canvas.getBoundingClientRect();
+                var clientX, clientY;
+                if (e.touches) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+                var dx = (clientX - rect.left - cx) / maxR;
+                var dy = -(clientY - rect.top - cy) / maxR; // invert Y
+                // Clamp to unit circle
+                var dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > 1) { dx /= dist; dy /= dist; }
+                stickX = dx;
+                stickY = dy;
+                drawJoystick();
+                updateReadouts();
+                throttledSend();
+            }
+
+            function updateReadouts() {
+                document.getElementById('joyPitch').textContent = stickY.toFixed(2);
+                document.getElementById('joyYaw').textContent = stickX.toFixed(2);
+            }
+
+            function sendFlightCtrl() {
+                var rollVal = parseInt(document.getElementById('rollSlider').value, 10) / 100;
+                if (window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({
+                        command: 'setFlightCtrl',
+                        pitch: parseFloat(stickY.toFixed(3)),
+                        yaw: parseFloat(stickX.toFixed(3)),
+                        roll: parseFloat(rollVal.toFixed(3))
+                    }));
+            }
+
+            function throttledSend() {
+                if (!sendTimer) {
+                    sendFlightCtrl();
+                    sendTimer = setTimeout(function() { sendTimer = null; }, 50);
+                }
+            }
+
+            function releaseStick() {
+                dragging = false;
+                stickX = 0;
+                stickY = 0;
+                drawJoystick();
+                updateReadouts();
+                sendFlightCtrl();
+            }
+
+            canvas.addEventListener('mousedown', function(e) {
+                dragging = true;
+                updateStickFromEvent(e);
+            });
+            canvas.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                dragging = true;
+                updateStickFromEvent(e);
+            });
+            window.addEventListener('mousemove', function(e) {
+                if (dragging) updateStickFromEvent(e);
+            });
+            window.addEventListener('touchmove', function(e) {
+                if (dragging) { e.preventDefault(); updateStickFromEvent(e); }
+            });
+            window.addEventListener('mouseup', function() {
+                if (dragging) releaseStick();
+            });
+            window.addEventListener('touchend', function() {
+                if (dragging) releaseStick();
+            });
+
+            // --- Roll slider ---
+            var rollSlider = document.getElementById('rollSlider');
+            var rollReadout = document.getElementById('rollReadout');
+            var rollDragging = false;
+
+            rollSlider.addEventListener('mousedown', function() { rollDragging = true; });
+            rollSlider.addEventListener('touchstart', function() { rollDragging = true; });
+            window.addEventListener('mouseup', function() {
+                if (rollDragging) {
+                    rollDragging = false;
+                    rollSlider.value = 0;
+                    rollReadout.textContent = '0.00';
+                    sendFlightCtrl();
+                }
+            });
+            window.addEventListener('touchend', function() {
+                if (rollDragging) {
+                    rollDragging = false;
+                    rollSlider.value = 0;
+                    rollReadout.textContent = '0.00';
+                    sendFlightCtrl();
+                }
+            });
+
+            rollSlider.addEventListener('input', function() {
+                var val = parseInt(rollSlider.value, 10) / 100;
+                rollReadout.textContent = val.toFixed(2);
+                throttledSend();
+            });
+
+            // Initial draw
+            drawJoystick();
+            updateReadouts();
+        })();
+    </script>
+    <script src="common.js"></script>
+    <script src="clock.js"></script>
+    <script src="camera-panel.js"></script>
+</body>
+</html>

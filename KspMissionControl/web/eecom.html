@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EECOM - KSP Mission Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-header">
+        <div>
+            <h1>EECOM</h1>
+            <p class="status-line">
+                <span class="status-dot disconnected" id="statusDot"></span>
+                <span id="status">Connecting...</span>
+                &mdash; Electrical, Environmental &amp; Consumables
+            </p>
+        </div>
+        <div style="display:flex; align-items:center; gap:1.5em;">
+            <div class="ksp-clock">
+                <span class="clock-label">Universal Time</span>
+                <span id="kspClock">Year 1, Day 1, 00:00:00</span>
+            </div>
+            <a href="index.html" class="nav-back">&lt; Back</a>
+        </div>
+    </div>
+    <div class="page-content">
+        <!-- Resource gauges -->
+        <div class="grid grid-2">
+            <div class="panel">
+                <div class="panel-header"><h3>Electric Charge</h3></div>
+                <div class="data-value"><span id="ecCurrent">-</span> / <span id="ecMax">-</span></div>
+                <div class="data-unit">units</div>
+                <div class="gauge">
+                    <div class="gauge-bar">
+                        <div class="gauge-fill" id="ecGauge" style="width: 0%"></div>
+                    </div>
+                    <div class="gauge-label">
+                        <span>0%</span>
+                        <span id="ecPct">-</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Monopropellant</h3></div>
+                <div class="data-value"><span id="monoCurrent">-</span> / <span id="monoMax">-</span></div>
+                <div class="data-unit">units</div>
+                <div class="gauge">
+                    <div class="gauge-bar">
+                        <div class="gauge-fill" id="monoGauge" style="width: 0%"></div>
+                    </div>
+                    <div class="gauge-label">
+                        <span>0%</span>
+                        <span id="monoPct">-</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-2">
+            <div class="panel">
+                <div class="panel-header"><h3>Liquid Fuel</h3></div>
+                <div class="data-value"><span id="lfCurrent">-</span> / <span id="lfMax">-</span></div>
+                <div class="data-unit">units</div>
+                <div class="gauge">
+                    <div class="gauge-bar">
+                        <div class="gauge-fill" id="lfGauge" style="width: 0%"></div>
+                    </div>
+                    <div class="gauge-label">
+                        <span>0%</span>
+                        <span id="lfPct">-</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-header"><h3>Oxidizer</h3></div>
+                <div class="data-value"><span id="oxCurrent">-</span> / <span id="oxMax">-</span></div>
+                <div class="data-unit">units</div>
+                <div class="gauge">
+                    <div class="gauge-bar">
+                        <div class="gauge-fill" id="oxGauge" style="width: 0%"></div>
+                    </div>
+                    <div class="gauge-label">
+                        <span>0%</span>
+                        <span id="oxPct">-</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header"><h3>All Resources</h3></div>
+            <table>
+                <tr><th>Resource</th><th>Current</th><th>Max</th><th>%</th></tr>
+                <tbody id="resourceTable">
+                    <tr><td colspan="4" style="color:#1a9a1a;">Awaiting data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Deployables & Controls -->
+        <div class="grid grid-2">
+            <div class="panel">
+                <div class="panel-header"><h3>Deployables</h3></div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Solar Panels</span>
+                    <div class="toggle-switch" data-control="solarPanels">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Antennas</span>
+                    <div class="toggle-switch" data-control="antennas">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Radiators</span>
+                    <div class="toggle-switch" data-control="radiators">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Cargo Bays</span>
+                    <div class="toggle-switch" data-control="cargoBays">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Intakes</span>
+                    <div class="toggle-switch" data-control="intakes">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Resource Harvesters</span>
+                    <div class="toggle-switch" data-control="harvesters">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header"><h3>Systems</h3></div>
+                <div class="toggle-row">
+                    <span class="toggle-label">RCS</span>
+                    <div class="toggle-switch" data-control="rcs">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <span class="toggle-label">Lights</span>
+                    <div class="toggle-switch" data-control="lights">
+                        <span class="toggle-state on">On</span>
+                        <span class="toggle-state off">Off</span>
+                        <div class="toggle-knob"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Groups + Camera -->
+        <div class="grid">
+            <div class="panel">
+                <div class="panel-header"><h3>Action Groups</h3></div>
+                <div class="ag-grid">
+                    <button class="ag-btn" data-ag="1"><span class="ag-num">1</span><span class="ag-label">AG 1</span></button>
+                    <button class="ag-btn" data-ag="2"><span class="ag-num">2</span><span class="ag-label">AG 2</span></button>
+                    <button class="ag-btn" data-ag="3"><span class="ag-num">3</span><span class="ag-label">AG 3</span></button>
+                    <button class="ag-btn" data-ag="4"><span class="ag-num">4</span><span class="ag-label">AG 4</span></button>
+                    <button class="ag-btn" data-ag="5"><span class="ag-num">5</span><span class="ag-label">AG 5</span></button>
+                    <button class="ag-btn" data-ag="6"><span class="ag-num">6</span><span class="ag-label">AG 6</span></button>
+                    <button class="ag-btn" data-ag="7"><span class="ag-num">7</span><span class="ag-label">AG 7</span></button>
+                    <button class="ag-btn" data-ag="8"><span class="ag-num">8</span><span class="ag-label">AG 8</span></button>
+                    <button class="ag-btn" data-ag="9"><span class="ag-num">9</span><span class="ag-label">AG 9</span></button>
+                    <button class="ag-btn" data-ag="0"><span class="ag-num">0</span><span class="ag-label">AG 0</span></button>
+                </div>
+            </div>
+            <div id="cameraPanel"></div>
+        </div>
+    </div>
+    <script>
+        // --- Helpers ---
+        function findResource(resources, name) {
+            for (var i = 0; i < resources.length; i++) {
+                if (resources[i].name === name) return resources[i];
+            }
+            return null;
+        }
+
+        function updateGauge(prefix, resource) {
+            var amount = resource ? resource.amount : 0;
+            var maxAmount = resource ? resource.maxAmount : 0;
+            var pct = maxAmount > 0 ? (amount / maxAmount * 100) : 0;
+            document.getElementById(prefix + 'Current').textContent = formatNum(amount, 2);
+            document.getElementById(prefix + 'Max').textContent = formatNum(maxAmount, 2);
+            document.getElementById(prefix + 'Pct').textContent = pct.toFixed(1) + '%';
+            document.getElementById(prefix + 'Gauge').style.width = pct + '%';
+        }
+
+        function setToggleState(control, active) {
+            var el = document.querySelector('.toggle-switch[data-control="' + control + '"]');
+            if (el) {
+                if (active) el.classList.add('active');
+                else el.classList.remove('active');
+            }
+        }
+
+        // --- Toggle switch commands ---
+        var toggleCmds = {
+            solarPanels: 'toggleSolarPanels',
+            antennas: 'toggleAntennas',
+            radiators: 'toggleRadiators',
+            cargoBays: 'toggleCargoBays',
+            intakes: 'toggleIntakes',
+            harvesters: 'toggleHarvesters',
+            rcs: 'toggleRCS',
+            lights: 'toggleLights'
+        };
+        var toggles = document.querySelectorAll('.toggle-switch');
+        for (var i = 0; i < toggles.length; i++) {
+            toggles[i].addEventListener('click', function() {
+                var cmd = toggleCmds[this.getAttribute('data-control')];
+                if (cmd && window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({ command: cmd }));
+            });
+        }
+
+        // --- Action group button commands ---
+        var agBtns = document.querySelectorAll('.ag-btn');
+        for (var i = 0; i < agBtns.length; i++) {
+            agBtns[i].addEventListener('click', function() {
+                var group = this.getAttribute('data-ag');
+                if (group && window.ws && window.ws.readyState === WebSocket.OPEN)
+                    window.ws.send(JSON.stringify({ command: 'triggerAG', group: group }));
+            });
+        }
+
+        // --- Telemetry handler ---
+        window.onTelemetry = function(d) {
+            // Resource gauges
+            if (d.resources) {
+                updateGauge('ec', findResource(d.resources, 'ElectricCharge'));
+                updateGauge('mono', findResource(d.resources, 'MonoPropellant'));
+                updateGauge('lf', findResource(d.resources, 'LiquidFuel'));
+                updateGauge('ox', findResource(d.resources, 'Oxidizer'));
+
+                // All resources table
+                var tbody = document.getElementById('resourceTable');
+                var html = '';
+                for (var i = 0; i < d.resources.length; i++) {
+                    var r = d.resources[i];
+                    var pct = r.maxAmount > 0 ? (r.amount / r.maxAmount * 100) : 0;
+                    html += '<tr><td>' + r.name + '</td>' +
+                        '<td>' + formatNum(r.amount, 2) + '</td>' +
+                        '<td>' + formatNum(r.maxAmount, 2) + '</td>' +
+                        '<td>' + pct.toFixed(1) + '%</td></tr>';
+                }
+                if (html === '') html = '<tr><td colspan="4" style="color:#1a9a1a;">No resources</td></tr>';
+                tbody.innerHTML = html;
+            }
+
+            // Deployable states
+            if (d.deployables) {
+                var dep = d.deployables;
+                setToggleState('solarPanels', dep.solarPanels && dep.solarPanels.active > 0);
+                setToggleState('antennas', dep.antennas && dep.antennas.active > 0);
+                setToggleState('radiators', dep.radiators && dep.radiators.active > 0);
+                setToggleState('cargoBays', dep.cargoBays && dep.cargoBays.active > 0);
+                setToggleState('intakes', dep.intakes && dep.intakes.active > 0);
+                setToggleState('harvesters', dep.harvesters && dep.harvesters.active > 0);
+            }
+
+            // Systems
+            setToggleState('rcs', d.rcsEnabled);
+            setToggleState('lights', d.lightsEnabled);
+
+            // Action groups
+            if (d.actionGroups) {
+                for (var j = 0; j < agBtns.length; j++) {
+                    var ag = agBtns[j].getAttribute('data-ag');
+                    if (d.actionGroups[ag])
+                        agBtns[j].classList.add('active');
+                    else
+                        agBtns[j].classList.remove('active');
+                }
+            }
+        };
+    </script>
+    <script src="common.js"></script>
+    <script src="clock.js"></script>
+    <script src="camera-panel.js"></script>
+</body>
+</html>
